@@ -4,6 +4,9 @@
 .agents/mcp_config.json
 .agents/mcp-config.json
 
+# Nested standalone repo (own git history) — keep out of this workspace repo
+openclaw-weixin/
+
 # Environment & Secrets
 .env
 .env.*
