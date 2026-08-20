@@ -12,16 +12,29 @@ openclaw-weixin/
 .env.*
 *.pem
 *.key
+.weixin-accounts/
+*.sync.json
+*.auth.json
 
-# Build artifacts
+# Build artifacts & binaries
+bin/
 build/
 dist/
 node_modules/
 vendor/
 coverage/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+weixin-clawbot/
 
 # Editor / OS
 .vscode/
 .idea/
 .DS_Store
 *.swp
+
