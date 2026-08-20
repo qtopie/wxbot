@@ -1,0 +1,24 @@
+# Agent Workspace (SDD + Harness Engineering)
+.agents/TASK.md
+.agents/skills/
+.agents/mcp_config.json
+.agents/mcp-config.json
+
+# Environment & Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Build artifacts
+build/
+dist/
+node_modules/
+vendor/
+coverage/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
