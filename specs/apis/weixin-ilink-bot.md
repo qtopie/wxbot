@@ -7,6 +7,90 @@
 
 ---
 
+## 0. 功能矩阵（Feature ↔ Endpoint）
+
+本表为协议能力总览；逐项细节见后续章节与 §11 / §10。
+
+### 0.1 按能力分组
+
+#### 1. 登录与账号绑定
+| 功能 | 接口 / 机制 |
+|---|---|
+| 获取登录二维码 | `POST /ilink/bot/get_bot_qrcode?bot_type=3`（带 `local_token_list` 加速复用） |
+| 轮询扫码状态（长轮询） | `GET /ilink/bot/get_qrcode_status?qrcode=...`（状态机：wait / scaned / confirmed / expired / need_verifycode / verify_code_blocked / scaned_but_redirect / binded_redirect） |
+| 保存凭证 / 多账号 | 本地 `saveWeixinAccount` + `normalizeAccountId`（bot ID 归一为文件安全名） |
+
+#### 2. 消息收取
+| 功能 | 接口 / 机制 |
+|---|---|
+| 拉取入站消息（长轮询，hold ≤35s） | `POST /ilink/bot/getupdates`（带 `get_updates_buf` 同步游标） |
+| 断点续拉 | `get_updates_buf` 落盘，重启后恢复 |
+| 命令鉴权 | DM 策略 `pairing`（allowFrom 白名单 / 遗留 userId） |
+
+#### 3. 消息发送（结构化 `item_list`）
+| 功能 | 接口 / 机制 |
+|---|---|
+| 发送文本 / 图片 / 语音 / 文件 / 视频 | `POST /ilink/bot/sendmessage`（每条 `item_list` 单元素；媒体先发 caption 再发媒体项） |
+| 对话关联 | 下行必须 echo 入站 `context_token`（按 `accountId:userId` 缓存/落盘） |
+| 引用消息 | `MessageItem.ref_msg`（图片引用可提取为传入媒体） |
+
+> 支持的消息类型（`item_list[].type`）：文本 1 / 图片 2 / 语音 3 / 文件 4 / 视频 5；语音带 `text` 字段即语音转文字。
+
+#### 4. 媒体文件传输（CDN + AES-128-ECB）
+| 功能 | 接口 / 机制 |
+|---|---|
+| 预签名上传地址 | `POST /ilink/bot/getuploadurl`（`media_type`: IMAGE 1 / VIDEO 2 / FILE 3 / VOICE 4） |
+| 加密上传 | `POST {cdnBaseUrl}/upload?encrypted_query_param=<upload_param>&filekey=<filekey>`（密文放 body，读响应头 `x-encrypted-param`） |
+| 加密下载 | `GET {cdnBaseUrl}/download?encrypted_query_param=...` + `decryptAesEcb` |
+| 加解密 | AES-128-ECB（PKCS7），key 随机生成 / base64 传递 |
+
+#### 5. "正在输入"状态
+| 功能 | 接口 / 机制 |
+|---|---|
+| 取输入指示票据 | `POST /ilink/bot/getconfig` → `typing_ticket` |
+| 发送 typing / 取消 | `POST /ilink/bot/sendtyping`（`status`: 1=typing / 2=cancel） |
+
+#### 6. Channel 生命周期
+| 功能 | 接口 / 机制 |
+|---|---|
+| 通知服务端启动 | `POST /ilink/bot/msg/notifystart` |
+| 通知服务端停止 | `POST /ilink/bot/msg/notifystop` |
+
+#### 7. Agent 工具调用进度（结构化输出）
+| 功能 | 接口 / 机制 |
+|---|---|
+| 展示工具调用开始/结果 | `sendmessage` 的 `tool_call_start_item`（type 11）/ `tool_call_result_item`（type 12） |
+| 进度消息开关 | 配置 `replyProgressMessages`（默认 true） |
+
+#### 8. 会话韧性
+| 功能 | 接口 / 机制 |
+|---|---|
+| token 过期暂停 | `errcode -14` → `pauseSession` |
+| 失败退避 | 连续失败 3 次退避 30s，否则 2s 重试 |
+| 热重载 | `abortSignal` 取消在途长轮询 |
+
+### 0.2 接口总表
+
+| 接口 | 方法 | 核心功能 |
+|---|---|---|
+| `get_bot_qrcode` | POST | 登录二维码 |
+| `get_qrcode_status` | GET | 扫码状态轮询 |
+| `getupdates` | POST | **收消息（长轮询）** |
+| `sendmessage` | POST | **发消息（文本/媒体/工具进度）** |
+| `getuploadurl` | POST | 媒体预签名上传 |
+| `getconfig` | POST | 取 typing_ticket |
+| `sendtyping` | POST | 正在输入指示 |
+| `notifystart` / `notifystop` | POST | Channel 启停通知 |
+| `{cdn}/upload` · `{cdn}/download` | POST/GET | 媒体加密上传/下载 |
+
+### 0.3 已知限制
+- **群聊未启用**：proto 预留 `group_id`，实际 `chatTypes: ["direct"]`，仅 1:1。
+- **无历史消息 API**：仅有 `get_updates_buf` 游标，错过窗口不可回溯。
+- **速率限制未公开**：需实测，避免触发限速/拦截。
+- **`bot_type=3` 含义**：硬编码，官方未说明。
+
+---
+
 ## 1. Overview & Architecture
 
 iLink bot 是面向个人微信账号的 bot 通道。客户端（本插件）作为 **长轮询消费者 + 下行发送方**：
