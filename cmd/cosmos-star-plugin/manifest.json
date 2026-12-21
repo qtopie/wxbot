@@ -1,0 +1,27 @@
+{
+  "schema_version": "v1",
+  "sdk_version": ">=0.1.0 <0.2.0",
+  "name": "WeChat Bot",
+  "version": "0.1.0",
+  "src": "cosmos-plugin-wxbot",
+  "tenant_mode": "per_user_instance",
+  "critical": true,
+  "intent_tags": [
+    "wechat",
+    "wxbot",
+    "messaging",
+    "notify",
+    "chat"
+  ],
+  "provides": [
+    {
+      "id": "ext.chat.wxbot",
+      "capabilities": [
+        "messaging",
+        "notify",
+        "tools",
+        "agent"
+      ]
+    }
+  ]
+}
